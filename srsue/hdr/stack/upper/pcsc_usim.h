@@ -27,7 +27,7 @@
 #include "srsue/hdr/stack/upper/usim.h"
 #include <string>
 #include <winscard.h>
-
+#include <mutex>
 namespace srsue {
 
 typedef enum { SCARD_GSM_SIM, SCARD_USIM } sim_types_t;
@@ -63,6 +63,14 @@ public:
                                                     uint8_t*    k_amf);
   // Helpers
   virtual std::string get_mnc_str(const uint8_t* imsi_vec, std::string mcc_str) final;
+
+  auth_result_t ims_umts_auth(uint8_t* rand,
+                             uint8_t* autn,
+                             uint8_t* res,
+                             int*     res_len,
+                             uint8_t* ik,
+                             uint8_t* ck,
+                             uint8_t* auts);
 
 private:
   // Smartcard sub-class which is a port of the PC/SC smartcard implementation
@@ -192,6 +200,8 @@ private:
     bool                  pin1_needed;
     srslog::basic_logger& logger;
   };
+
+  std::mutex auth_mtx;
 
   scard sc;
 };

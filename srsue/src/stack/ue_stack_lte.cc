@@ -20,6 +20,8 @@
  */
 
 #include "srsue/hdr/stack/ue_stack_lte.h"
+#include "srsue/hdr/stack/upper/aka_ipc_server.h"
+#include "srsue/hdr/stack/upper/pcsc_usim.h"
 #include "srsran/common/standard_streams.h"
 #include "srsran/interfaces/ue_phy_interfaces.h"
 #include "srsran/srslog/event_trace.h"
@@ -29,9 +31,13 @@
 #include <numeric>
 #include <thread>
 
+#include <memory>
 using namespace srsran;
 
 namespace srsue {
+
+static std::unique_ptr<aka_ipc_server> g_aka_srv;
+
 
 ue_stack_lte::ue_stack_lte() :
   args(),
@@ -218,7 +224,13 @@ int ue_stack_lte::init(const stack_args_t& args_)
     return SRSRAN_ERROR;
   }
 
-  // add sync queue
+  
+  if (auto* p = dynamic_cast<pcsc_usim*>(usim.get())) {
+    g_aka_srv = std::make_unique<aka_ipc_server>(p, "/tmp/srsue_aka.sock");
+    g_aka_srv->start();
+  }
+
+// add sync queue
   sync_task_queue = task_sched.make_task_queue(args.sync_queue_size);
 
   mac.init(phy, &rlc, &rrc);
@@ -272,7 +284,13 @@ void ue_stack_lte::stop_impl()
 {
   running = false;
 
-  usim->stop();
+  
+  if (g_aka_srv) {
+    g_aka_srv->stop();
+    g_aka_srv.reset();
+  }
+
+usim->stop();
   nas.stop();
   nas_5g.stop();
   rrc.stop();

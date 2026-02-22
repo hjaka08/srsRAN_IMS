@@ -113,7 +113,9 @@ auth_result_t pcsc_usim::generate_authentication_response(uint8_t* rand,
     return ret;
   }
 
-  // Use RAND and AUTN to compute RES, CK, IK using SIM card
+  
+  std::lock_guard<std::mutex> lock(auth_mtx);
+// Use RAND and AUTN to compute RES, CK, IK using SIM card
   switch (sc.umts_auth(rand, autn_enb, res, res_len, ik, ck, auts)) {
     case 0:
       logger.info("SCARD: USIM authentication successful.");
@@ -224,6 +226,50 @@ auth_result_t pcsc_usim::generate_authentication_response_5g(uint8_t*    rand,
   ret = AUTH_OK;
   return ret;
 }
+
+auth_result_t pcsc_usim::ims_umts_auth(uint8_t* rand,
+                                       uint8_t* autn,
+                                       uint8_t* res,
+                                       int*     res_len,
+                                       uint8_t* ik_out,
+                                       uint8_t* ck_out,
+                                       uint8_t* auts_out)
+{
+  auth_result_t ret = AUTH_FAILED;
+  if (!initiated) {
+    ERROR("USIM not initiated!");
+    return ret;
+  }
+
+  std::lock_guard<std::mutex> lock(auth_mtx);
+
+  // Use RAND and AUTN to compute RES, CK, IK using SIM card
+  switch (sc.umts_auth(rand, autn, res, res_len, ik, ck, auts)) {
+    case 0:
+      logger.info("SCARD: USIM authentication successful.");
+      memcpy(ik_out, ik, IK_LEN);
+      memcpy(ck_out, ck, CK_LEN);
+      ret = AUTH_OK;
+      break;
+    case -1:
+      logger.error("SCARD: Failure during USIM UMTS authentication");
+      ret = AUTH_FAILED;
+      break;
+    case -2:
+      logger.info("SCARD: USIM synchronization failure, AUTS generated");
+      logger.debug(auts, AKA_AUTS_LEN, "AUTS");
+      memcpy(auts_out, auts, AKA_AUTS_LEN);
+      ret = AUTH_SYNCH_FAILURE;
+      break;
+    default:
+      logger.warning("SCARD: Unknown USIM failure.");
+      ret = AUTH_FAILED;
+      break;
+  }
+
+  return ret;
+}
+
 
 std::string pcsc_usim::get_mnc_str(const uint8_t* imsi_vec, std::string mcc_str)
 {
