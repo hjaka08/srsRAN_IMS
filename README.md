@@ -1,4 +1,4 @@
-srsRAN
+srsRAN-IMS
 ======
 
 [![Build Status](https://github.com/srsran/srsRAN_4G/actions/workflows/ccpp.yml/badge.svg)](https://github.com/srsran/srsRAN_4G/actions/workflows/ccpp.yml)
@@ -16,6 +16,10 @@ The srsRAN suite includes:
 For application features, build instructions and user guides see the [srsRAN 4G documentation](https://docs.srsran.com/projects/4g/).
 
 For license details, see LICENSE file.
+
+IMS-AKA Authencation logic is implemented in this code.
+
+Please using this with hjaka08/python-IMS
 
 Support
 =======
